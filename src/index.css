@@ -352,6 +352,9 @@ input {
 }
 
 .setup-room {
+  /* above the logo's oversized glow */
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -382,10 +385,84 @@ input {
   color: var(--white);
 }
 
+/* the code itself is the button that brings up the QR */
+.setup-room-open {
+  display: flex;
+  align-items: center;
+  gap: 1.4vw;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.setup-room-qr {
+  font-size: clamp(11px, 0.95vw, 16px);
+  color: var(--gold-light);
+  border: 2px solid var(--gold);
+  background: rgba(240, 195, 90, 0.1);
+  transition: background 0.15s ease;
+}
+
+.setup-room-open:hover .setup-room-qr {
+  background: rgba(240, 195, 90, 0.28);
+}
+
+.room-qr {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.4vh;
+  border: 0;
+  background: rgba(6, 2, 13, 0.93);
+  cursor: pointer;
+}
+
+.room-qr-card {
+  display: block;
+  padding: 1vh;
+  border-radius: var(--radius);
+  background: var(--white);
+  box-shadow: 0 0 60px 8px var(--accent-glow);
+}
+
+.room-qr-image {
+  display: block;
+  width: min(60vh, 80vw);
+  height: auto;
+}
+
 .setup-inputs {
   display: grid;
   grid-template-columns: repeat(2, minmax(220px, 24vw));
   gap: 2.4vh 2vw;
+}
+
+/* two rows, however many players there are */
+.setup-inputs.crowded {
+  grid-template-columns: repeat(var(--columns), minmax(0, 17vw));
+  gap: 2.4vh 1.2vw;
+}
+
+.setup-inputs.crowded .setup-input {
+  padding: 0.7em 0.5em;
+  font-size: clamp(14px, 1.35vw, 24px);
+}
+
+.setup-inputs.crowded .setup-label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3em 0.8em;
+  letter-spacing: 0.06em;
+}
+
+.setup-inputs.crowded .setup-phone,
+.setup-inputs.crowded .setup-playing {
+  margin-left: 0;
 }
 
 .setup-field {
@@ -465,6 +542,11 @@ input {
   display: flex;
   align-items: center;
   gap: 0.8vw;
+}
+
+.setup-from-option:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 .setup-start:disabled {
@@ -603,6 +685,58 @@ input {
 
 .player-plate.locked {
   opacity: 0.3;
+}
+
+/* more than five players: compact plates in two centred rows, score beside the name */
+.scoreboard.crowded {
+  flex-wrap: wrap;
+  gap: 1.4vh 1.2vw;
+}
+
+.crowded .player-plate {
+  flex: 0 0 calc((100% - (var(--columns) - 1) * 1.2vw) / var(--columns));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 0.8vw;
+  padding: 0.8vh 1.6vw 0.8vh 2vw;
+  text-align: left;
+}
+
+/* under the hotkey, clear of the score */
+.crowded .player-plate-phone {
+  top: auto;
+  right: auto;
+  bottom: 1vh;
+  left: 0.7vw;
+}
+
+.crowded .player-plate-name {
+  grid-column: 1;
+  font-size: clamp(12px, 1.25vw, 24px);
+}
+
+.crowded .player-plate-score {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  font-size: clamp(18px, 2.1vw, 40px);
+}
+
+/* the note's line is always there, so plates don't grow as answers come in */
+.crowded .player-plate::after,
+.crowded .player-plate-note {
+  grid-column: 1;
+  grid-row: 2;
+  min-height: 1.3em;
+  font-size: clamp(9px, 0.85vw, 15px);
+}
+
+.crowded .player-plate::after {
+  content: "";
+}
+
+.crowded .player-plate.active {
+  transform: scale(1.03);
 }
 
 /* ── Race: theme grid ──────────────────────────────── */
@@ -904,6 +1038,19 @@ input {
   color: var(--gold);
 }
 
+.bid-stop {
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.bid-stop:hover {
+  transform: scale(1.05);
+}
+
+.bid-stop.hidden {
+  visibility: hidden;
+}
+
 /* ── Final ─────────────────────────────────────────── */
 .final-row {
   display: flex;
@@ -1081,6 +1228,20 @@ input {
   flex-direction: column;
   gap: 1.8vh;
   width: min(900px, 70vw);
+}
+
+/* more than five players: two columns, ranked down the first and then the second */
+.standings.crowded {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--rows), auto);
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 1.8vh 2vw;
+  width: min(1500px, 88vw);
+}
+
+.standings.crowded .standings-row {
+  font-size: clamp(16px, 1.9vw, 34px);
 }
 
 .standings-row {

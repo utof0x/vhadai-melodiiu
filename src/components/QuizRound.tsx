@@ -3,7 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion'
 import type { RoundPlayer } from '../types'
 import type { ChoiceResult } from '../buzzer'
 import { buzzerRoom } from '../buzzer'
-import { QUIZ_POINTS, QUIZ_SONGS } from '../data/songs'
+import { QUIZ_POINTS, QUIZ_SCORERS, QUIZ_SONGS } from '../data/songs'
+import { hotkeyFor, hotkeyPos, hotkeyRange } from '../keys'
 import { playDing } from '../sfx'
 import KeyHints from './KeyHints'
 import PlayerPlate from './PlayerPlate'
@@ -32,7 +33,7 @@ const OPTION_LETTERS = ['A', 'B', 'C', 'D']
 
 const RESULT_NOTE: Record<ChoiceResult, string> = {
   point: `+${QUIZ_POINTS}`,
-  late: 'останній',
+  late: 'не встиг',
   wrong: 'мимо',
   none: 'без відповіді',
 }
@@ -48,12 +49,12 @@ export default function QuizRound({ players, scores, onScore, onDone, onBack }: 
   const quiz = QUIZ_SONGS[songIndex]
   const isLast = songIndex >= QUIZ_SONGS.length - 1
 
-  // right answers score, except for whoever answers last of all the players
+  // only the first few right answers score; wrong ones don't use up a place
   function resultFor(pos: number): ChoiceResult {
-    const order = answers.findIndex((a) => a.pos === pos)
-    if (order < 0) return 'none'
-    if (answers[order].option !== quiz.correct) return 'wrong'
-    return order >= players.length - 1 ? 'late' : 'point'
+    if (!answers.some((a) => a.pos === pos)) return 'none'
+    const place = answers.filter((a) => a.option === quiz.correct).findIndex((a) => a.pos === pos)
+    if (place < 0) return 'wrong'
+    return place < QUIZ_SCORERS ? 'point' : 'late'
   }
 
   function stopAudio() {
@@ -111,7 +112,7 @@ export default function QuizRound({ players, scores, onScore, onDone, onBack }: 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.repeat) return
     const isForward = e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight'
-    const digit = e.key >= '1' && e.key <= '9' ? Number(e.key) - 1 : null
+    const digit = hotkeyPos(e.key)
     if (isForward) e.preventDefault()
 
     if (stage === 'ready') {
@@ -163,6 +164,7 @@ export default function QuizRound({ players, scores, onScore, onDone, onBack }: 
 
   useEffect(() => () => buzzerRoom.idle(), [])
 
+  const crowded = players.length > 5 // the plates go compact, in two rows
   const allAnswered = answers.length >= players.length
 
   function plateState(pos: number) {
@@ -214,19 +216,23 @@ export default function QuizRound({ players, scores, onScore, onDone, onBack }: 
               </div>
             )}
             <div className="quiz-caption">
+              {stage === 'ready' && `Бал отримують перші ${QUIZ_SCORERS}, хто вгадає`}
               {stage === 'playing' && (allAnswered ? 'Усі відповіли' : 'Оберіть варіант на телефоні')}
             </div>
           </motion.div>
         </AnimatePresence>
       </div>
 
-      <div className="scoreboard">
+      <div
+        className={`scoreboard${crowded ? ' crowded' : ''}`}
+        style={{ '--columns': Math.ceil(players.length / 2) } as React.CSSProperties}
+      >
         {players.map((p, pos) => (
           <PlayerPlate
             key={p.index}
             name={p.name}
             score={scores[p.index]}
-            hotkey={String(pos + 1)}
+            hotkey={hotkeyFor(pos)}
             phone={phones[p.index]}
             note={plateNote(pos)}
             state={plateState(pos)}
@@ -239,7 +245,7 @@ export default function QuizRound({ players, scores, onScore, onDone, onBack }: 
           stage === 'ready'
             ? [['Space', 'грати'], ['←', 'назад']]
             : stage === 'playing'
-              ? [['Space', 'показати відповідь'], [`1–${players.length}, потім A/B/C`, 'відповідь без телефона']]
+              ? [['Space', 'показати відповідь'], [`${hotkeyRange(players.length)}, потім A/B/C`, 'відповідь без телефона']]
               : [['Space', 'далі']]
         }
       />

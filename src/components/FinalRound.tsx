@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import type { FinalResult } from '../types'
-import { PLAYER_COUNT } from '../types'
+import { ALL_SLOTS } from '../types'
 import { FINAL_SECONDS, FINAL_SONGS } from '../data/songs'
 import { buzzerRoom } from '../buzzer'
 import { playDing, playWrong } from '../sfx'
@@ -188,7 +188,7 @@ export default function FinalRound({ playerIndex, onDone, onBack }: Props) {
   // live only while a melody plays, and only for the finalist: everyone else is locked out
   useEffect(() => {
     if (stage === 'playing') {
-      buzzerRoom.arm(Array.from({ length: PLAYER_COUNT }, (_, i) => i).filter((i) => i !== playerIndex))
+      buzzerRoom.arm(ALL_SLOTS.filter((i) => i !== playerIndex))
     } else if (stage === 'stopped') buzzerRoom.showBuzzed(playerIndex)
     else buzzerRoom.idle()
   }, [stage, playerIndex])

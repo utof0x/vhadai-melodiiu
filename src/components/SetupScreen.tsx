@@ -1,9 +1,12 @@
 import { useState, useSyncExternalStore } from 'react'
 import { motion } from 'framer-motion'
 import type { RoundId } from '../types'
-import { DEFAULT_PLAYER_NAMES, ROUND_ORDER, ROUND_PLAYERS, ROUND_TITLES } from '../types'
+import { ALL_SLOTS, DEFAULT_PLAYER_NAMES, MIN_PLAYERS, ROUND_ORDER, ROUND_PLAYERS, ROUND_TITLES } from '../types'
 import { BUZZER_URL, buzzerRoom } from '../buzzer'
 import Logo from './Logo'
+import RoomQr from './RoomQr'
+
+const COUNT_OPTIONS = ALL_SLOTS.map((i) => i + 1).filter((n) => n >= MIN_PLAYERS)
 
 interface Props {
   // `active` are the player slots still in the game when it starts at `round`
@@ -17,17 +20,21 @@ export default function SetupScreen({ onStart }: Props) {
 
   // recovery after a reload or a crash: jump straight to a later round with whoever was still in
   const [round, setRound] = useState<RoundId>('quiz')
-  const [playing, setPlaying] = useState<boolean[]>(() => DEFAULT_PLAYER_NAMES.map(() => true))
+  const [playing, setPlaying] = useState<boolean[]>(() => ALL_SLOTS.map(() => true))
+  const [showQr, setShowQr] = useState(false)
 
-  const needed = ROUND_PLAYERS[round]
-  const active = playing.map((on, i) => (on ? i : -1)).filter((i) => i >= 0)
-  const isValid = round === 'quiz' || active.length === needed
+  const count = room.names.length
+  const connected = room.phones.filter(Boolean).length
+  const slots = ALL_SLOTS.slice(0, count)
+  const active = round === 'quiz' ? slots : slots.filter((i) => playing[i])
+  const needed = round === 'quiz' ? count : ROUND_PLAYERS[round]
+  const isValid = active.length === needed
 
   function submit(e: React.FormEvent) {
     e.preventDefault()
     if (!isValid) return
     const names = room.names.map((name, i) => name.trim() || DEFAULT_PLAYER_NAMES[i])
-    onStart(names, round, round === 'quiz' ? DEFAULT_PLAYER_NAMES.map((_, i) => i) : active)
+    onStart(names, round, active)
   }
 
   return (
@@ -44,7 +51,10 @@ export default function SetupScreen({ onStart }: Props) {
         <div className="setup-room">
           {room.status === 'open' && (
             <>
-              <span className="setup-room-code">{room.code}</span>
+              <button type="button" className="setup-room-open" onClick={() => setShowQr(true)}>
+                <span className="setup-room-code">{room.code}</span>
+                <span className="pill setup-room-qr">Показати QR-код</span>
+              </button>
               <span className="setup-room-note">
                 Кнопка на телефоні: <b>{BUZZER_URL}</b> → «Вгадай мелодію» → цей код
               </span>
@@ -52,11 +62,30 @@ export default function SetupScreen({ onStart }: Props) {
           )}
           {room.status === 'connecting' && <span className="setup-room-note">Готуємо кімнату для телефонів…</span>}
           {room.status === 'failed' && (
-            <span className="setup-room-note">Телефони недоступні — ведучий натискає 1–4 на клавіатурі</span>
+            <span className="setup-room-note">Телефони недоступні — ведучий натискає номери гравців на клавіатурі</span>
           )}
         </div>
 
-        <div className="setup-inputs">
+        <div className="setup-from">
+          <span className="setup-label">Гравців</span>
+          {COUNT_OPTIONS.map((n) => (
+            <button
+              key={n}
+              type="button"
+              className={`setup-from-option${n === count ? ' on' : ''}`}
+              disabled={n < connected}
+              title={n < connected ? `Уже підключено телефонів: ${connected}` : undefined}
+              onClick={() => buzzerRoom.setSlotCount(n)}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+
+        <div
+          className={`setup-inputs${count > 6 ? ' crowded' : ''}`}
+          style={{ '--columns': Math.ceil(count / 2) } as React.CSSProperties}
+        >
           {room.names.map((name, i) => (
             <label key={i} className="setup-field">
               <span className="setup-label">
@@ -101,9 +130,13 @@ export default function SetupScreen({ onStart }: Props) {
         </div>
 
         <button type="submit" className="pill gold-pill setup-start" disabled={!isValid}>
-          {isValid ? 'Почати гру' : `Позначте, хто у грі: ${needed} з ${playing.length}`}
+          {isValid ? 'Почати гру' : `Позначте, хто у грі: ${needed} з ${count}`}
         </button>
       </motion.form>
+
+      {showQr && room.code && (
+        <RoomQr code={room.code} connected={connected} total={count} onClose={() => setShowQr(false)} />
+      )}
     </div>
   )
 }

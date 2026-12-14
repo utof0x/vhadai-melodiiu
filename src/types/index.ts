@@ -9,21 +9,26 @@ export type GamePhase =
   | "standings"
   | "game-end";
 
-// each round sends one player home: 4 -> 3 -> 2 -> 1
-// quiz: all four pick the song out of three options on their phones; the top three advance
+// the field narrows every round: everyone -> 3 -> 2 -> 1
+// quiz: everyone picks the song out of three options on their phones; the top three advance
 // race: first to buzz names the song; the top two advance
 // bid: the two remaining players bid down how few notes they need (notes are played live)
 // final: the winner alone, against the clock
 export type RoundId = "quiz" | "race" | "bid" | "final";
 
-export const PLAYER_COUNT = 4;
+// how many play is picked on the setup screen; the quiz has to have someone to cut
+export const MIN_PLAYERS = 4;
+export const MAX_PLAYERS = 10;
+export const DEFAULT_PLAYERS = 8;
 
-export const DEFAULT_PLAYER_NAMES: string[] = Array.from({ length: PLAYER_COUNT }, (_, i) => `Гравець ${i + 1}`);
+export const ALL_SLOTS: number[] = Array.from({ length: MAX_PLAYERS }, (_, i) => i);
+
+export const DEFAULT_PLAYER_NAMES: string[] = ALL_SLOTS.map((i) => `Гравець ${i + 1}`);
 
 export const ROUND_ORDER: RoundId[] = ["quiz", "race", "bid", "final"];
 
-// how many players are still in when the round begins
-export const ROUND_PLAYERS: Record<RoundId, number> = { quiz: 4, race: 3, bid: 2, final: 1 };
+// how many players are still in when the round begins; the quiz takes everyone
+export const ROUND_PLAYERS: Record<Exclude<RoundId, "quiz">, number> = { race: 3, bid: 2, final: 1 };
 
 export const ROUND_TITLES: Record<RoundId, { label: string; name: string }> = {
   quiz: { label: "Розминка", name: "Три варіанти" },

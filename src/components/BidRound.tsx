@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import type { RoundPlayer } from '../types'
 import { BID_POINTS, BID_SONGS, BID_START } from '../data/songs'
@@ -6,10 +6,13 @@ import { playDing, playWrong } from '../sfx'
 import KeyHints from './KeyHints'
 import PlayerPlate from './PlayerPlate'
 
-// bidding: the clue is up and the players trade bids; the notes themselves are
-//   played on a live instrument, so the app only tracks who holds which bid
-// revealed: the song is named, points are awarded and the full track plays
-type Stage = 'bidding' | 'revealed'
+// The notes and the song itself are played live by a pianist, so this round has no audio of its own.
+// opening: the clue is up, the host picks who bids first
+// bidding: the players undercut each other until the host stops it
+// guessing: whoever holds the lowest bid names the song from that many notes
+// stealing: they missed, so the opponent tries with all the notes
+// revealed: the song is named and the points, if anyone earned them, are given
+type Stage = 'opening' | 'bidding' | 'guessing' | 'stealing' | 'revealed'
 
 interface Props {
   players: RoundPlayer[] // exactly two
@@ -19,13 +22,22 @@ interface Props {
   onBack: () => void
 }
 
+const JUDGE_HINTS: [string, string][] = [
+  ['Enter', 'вгадав'],
+  ['Backspace', 'не вгадав'],
+  ['Esc', 'крок назад'],
+]
+
 const HINTS: Record<Stage, [string, string][]> = {
+  opening: [['1 / 2', 'хто починає']],
   bidding: [
-    ['1 / 2', 'хто робить ставку'],
+    ['1 / 2', 'перебити ставку'],
     ['↑ ↓', 'кількість нот'],
-    ['Enter', 'вгадав'],
-    ['Backspace', 'не вгадав'],
+    ['Space', 'стоп, грати ноти'],
+    ['Esc', 'крок назад'],
   ],
+  guessing: JUDGE_HINTS,
+  stealing: JUDGE_HINTS,
   revealed: [['Space', 'далі']],
 }
 
@@ -38,62 +50,71 @@ function noteWord(n: number) {
 
 export default function BidRound({ players, scores, onScore, onDone, onBack }: Props) {
   const [songIndex, setSongIndex] = useState(0)
-  const [stage, setStage] = useState<Stage>('bidding')
+  const [stage, setStage] = useState<Stage>('opening')
   const [bid, setBid] = useState(BID_START)
-  const [holder, setHolder] = useState<number | null>(null) // position in `players` of who holds the bid
+  const [ceiling, setCeiling] = useState(BID_START) // a bid has to stay below the one it beat
+  const [holder, setHolder] = useState(0) // position in `players` of who holds the bid, once bidding began
   const [awarded, setAwarded] = useState<number | null>(null) // position that got the points
-  const audioRef = useRef<HTMLAudioElement | null>(null)
 
   const { clue, song } = BID_SONGS[songIndex]
   const isLast = songIndex >= BID_SONGS.length - 1
+  const isGuessing = stage === 'guessing' || stage === 'stealing'
 
-  function stopAudio() {
-    audioRef.current?.pause()
-    audioRef.current = null
+  // who is up, and how many notes they get
+  const turn = stage === 'stealing' ? 1 - holder : holder
+  const notes = stage === 'stealing' ? BID_START : bid
+
+  function openBidding(pos: number) {
+    setHolder(pos)
+    setBid(BID_START)
+    setCeiling(BID_START)
+    setStage('bidding')
   }
 
-  useEffect(() => () => stopAudio(), [])
-
-  // the first press claims the opening bid; after that, taking the bid over
-  // from the opponent means going one note lower
-  function takeBid(pos: number) {
-    if (stage !== 'bidding' || pos >= players.length || pos === holder) return
-    if (holder !== null) setBid((b) => Math.max(1, b - 1))
-    setHolder(pos)
+  // in the opening this picks who starts; after that it takes the bid over, one note lower
+  function pressPlayer(pos: number) {
+    if (stage === 'opening') {
+      openBidding(pos)
+    } else if (stage === 'bidding' && pos !== holder && bid > 1) {
+      setHolder(pos)
+      setCeiling(bid - 1)
+      setBid(bid - 1)
+    }
   }
 
   function changeBid(delta: number) {
-    if (stage !== 'bidding') return
-    setBid((b) => Math.min(BID_START, Math.max(1, b + delta)))
+    setBid((b) => Math.min(ceiling, Math.max(1, b + delta)))
   }
 
-  // a miss hands the points to the opponent
+  // a miss gives the opponent one try; if they miss too, nobody scores
   function judge(correct: boolean) {
-    if (stage !== 'bidding' || holder === null) return
-    const winnerPos = correct ? holder : 1 - holder
-    if (correct) playDing()
-    else playWrong()
-    onScore(players[winnerPos].index, BID_POINTS)
-    setAwarded(winnerPos)
-    if (song.plus) {
-      const audio = new Audio(song.plus)
-      audioRef.current = audio
-      audio.play().catch(() => {})
+    if (!isGuessing) return
+    if (!correct) {
+      playWrong()
+      setStage(stage === 'guessing' ? 'stealing' : 'revealed')
+      return
     }
+    playDing()
+    onScore(players[turn].index, BID_POINTS)
+    setAwarded(turn)
     setStage('revealed')
   }
 
+  function stepBack() {
+    if (stage === 'bidding') setStage('opening')
+    else if (stage === 'guessing') setStage('bidding')
+    else if (stage === 'stealing') setStage('guessing')
+  }
+
   function next() {
-    stopAudio()
     if (isLast) {
       onDone()
       return
     }
     setSongIndex((i) => i + 1)
     setBid(BID_START)
-    setHolder(null)
     setAwarded(null)
-    setStage('bidding')
+    setStage('opening')
   }
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
@@ -101,16 +122,23 @@ export default function BidRound({ players, scores, onScore, onDone, onBack }: P
     const isForward = e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight'
     if (isForward || e.code === 'Backspace' || e.code === 'ArrowUp' || e.code === 'ArrowDown') e.preventDefault()
 
-    if (stage === 'bidding') {
-      if (e.key === '1') takeBid(0)
-      else if (e.key === '2') takeBid(1)
-      else if (e.code === 'ArrowDown') changeBid(-1)
-      else if (e.code === 'ArrowUp') changeBid(1)
-      else if (e.code === 'Enter') judge(true)
+    if (stage === 'revealed') {
+      if (isForward) next()
+    } else if (e.code === 'Escape') {
+      stepBack()
+    } else if (isGuessing) {
+      if (e.code === 'Enter') judge(true)
       else if (e.code === 'Backspace') judge(false)
-      else if (e.code === 'ArrowLeft' && songIndex === 0 && holder === null) onBack()
-    } else if (isForward) {
-      next()
+    } else if (e.key === '1') {
+      pressPlayer(0)
+    } else if (e.key === '2') {
+      pressPlayer(1)
+    } else if (stage === 'bidding') {
+      if (e.code === 'ArrowDown') changeBid(-1)
+      else if (e.code === 'ArrowUp') changeBid(1)
+      else if (e.code === 'Space') setStage('guessing')
+    } else if (e.code === 'ArrowLeft' && songIndex === 0) {
+      onBack()
     }
   })
 
@@ -121,8 +149,10 @@ export default function BidRound({ players, scores, onScore, onDone, onBack }: P
   }, [])
 
   function plateState(pos: number) {
+    if (stage === 'opening') return 'idle'
     if (stage === 'revealed') return awarded === pos ? 'active' : 'idle'
-    return holder === pos ? 'active' : 'idle'
+    if (turn === pos) return 'active'
+    return stage === 'stealing' ? 'locked' : 'idle'
   }
 
   return (
@@ -137,43 +167,53 @@ export default function BidRound({ players, scores, onScore, onDone, onBack }: P
       <div className="round-body">
         <AnimatePresence mode="wait">
           <motion.div
-            key={`${songIndex}-${stage}`}
+            key={`${songIndex}-${stage === 'revealed' ? 'answer' : 'clue'}`}
             className="bid-stage"
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
             transition={{ duration: 0.25 }}
           >
-            {stage === 'bidding' ? (
+            {stage === 'revealed' ? (
+              <div className="song-answer">
+                <span className="song-answer-name">{song.name}</span>
+                <span className="song-answer-artist">{song.artist}</span>
+                <span className="song-answer-result">
+                  {awarded === null ? 'Ніхто не вгадав' : `+${BID_POINTS} · ${players[awarded].name}`}
+                </span>
+              </div>
+            ) : (
               <>
                 <div className="clue-card neon-block">{clue}</div>
                 <div className="note-row">
                   {NOTES.map((n) => (
-                    <span key={n} className={`note-dot${n <= bid ? ' lit' : ''}`}>
+                    <span key={n} className={`note-dot${n <= notes ? ' lit' : ''}`}>
                       {n}
                     </span>
                   ))}
                 </div>
                 <div className="bid-caption">
-                  {holder === null ? (
-                    `Ставки починаються з ${BID_START} нот`
+                  {stage === 'opening' ? (
+                    'Хто починає торги?'
                   ) : (
                     <>
-                      {players[holder].name} вгадає за <b>{bid}</b> {noteWord(bid)}
+                      {stage === 'stealing' && 'Мимо! '}
+                      {players[turn].name} {stage === 'bidding' ? 'вгадає' : 'вгадує'} за <b>{notes}</b>{' '}
+                      {noteWord(notes)}
                     </>
                   )}
                 </div>
+                {/* keeps its place when hidden, so the clue doesn't jump as the stages change */}
+                <button
+                  type="button"
+                  className={`pill gold-pill bid-stop${stage === 'bidding' ? '' : ' hidden'}`}
+                  disabled={stage !== 'bidding'}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setStage('guessing')}
+                >
+                  Стоп! Граємо ноти
+                </button>
               </>
-            ) : (
-              <div className="song-answer">
-                <span className="song-answer-name">{song.name}</span>
-                <span className="song-answer-artist">{song.artist}</span>
-                {awarded !== null && (
-                  <span className="song-answer-result">
-                    +{BID_POINTS} · {players[awarded].name}
-                  </span>
-                )}
-              </div>
             )}
           </motion.div>
         </AnimatePresence>
@@ -187,12 +227,14 @@ export default function BidRound({ players, scores, onScore, onDone, onBack }: P
             score={scores[p.index]}
             hotkey={String(pos + 1)}
             state={plateState(pos)}
-            onClick={stage === 'bidding' ? () => takeBid(pos) : undefined}
+            onClick={stage === 'opening' || stage === 'bidding' ? () => pressPlayer(pos) : undefined}
           />
         ))}
       </div>
 
-      <KeyHints hints={HINTS[stage]} />
+      <KeyHints
+        hints={stage === 'opening' && songIndex === 0 ? [...HINTS.opening, ['←', 'назад']] : HINTS[stage]}
+      />
     </div>
   )
 }

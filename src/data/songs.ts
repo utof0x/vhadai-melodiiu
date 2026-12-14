@@ -17,6 +17,7 @@ const STAR = track(7, "Зірочка палай", "Аня Трінчер");
 const MARSHRUTKA = track(8, "Маршрутка", "Скрябін");
 
 export const QUIZ_POINTS = 1;
+export const QUIZ_SCORERS = 3; // only this many of the fastest right answers score
 export const RACE_POINTS = 10;
 export const BID_POINTS = 20;
 export const BID_START = 10;

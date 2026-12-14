@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import { motion } from 'framer-motion'
 import type { RoundId, RoundPlayer } from '../types'
 import { ROUND_TITLES } from '../types'
+import { hotkeyPos, hotkeyRange } from '../keys'
 import KeyHints from './KeyHints'
 
 interface Props {
@@ -28,7 +29,7 @@ export default function StandingsScreen({ round, players, scores, pickCount, onC
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.repeat) return
-    const digit = e.key >= '1' && e.key <= '9' ? Number(e.key) - 1 : null
+    const digit = hotkeyPos(e.key)
     if (digit !== null && ranked[digit]) {
       toggle(ranked[digit].index)
     } else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight') {
@@ -53,7 +54,10 @@ export default function StandingsScreen({ round, players, scores, pickCount, onC
       </div>
 
       <div className="round-body">
-        <div className="standings">
+        <div
+          className={`standings${ranked.length > 5 ? ' crowded' : ''}`}
+          style={{ '--rows': Math.ceil(ranked.length / 2) } as React.CSSProperties}
+        >
           {ranked.map((p, pos) => (
             <motion.button
               key={p.index}
@@ -82,7 +86,7 @@ export default function StandingsScreen({ round, players, scores, pickCount, onC
         </div>
       </div>
 
-      <KeyHints hints={[[`1–${ranked.length}`, 'змінити вибір'], ['Space', 'далі'], ['←', 'переграти раунд']]} />
+      <KeyHints hints={[[hotkeyRange(ranked.length), 'змінити вибір'], ['Space', 'далі'], ['←', 'переграти раунд']]} />
     </div>
   )
 }

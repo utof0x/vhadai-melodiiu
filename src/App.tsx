@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useMemo } from 'react'
 import type { FinalResult, GameState, RoundId, RoundPlayer } from './types'
-import { DEFAULT_PLAYER_NAMES, PLAYER_COUNT } from './types'
+import { ALL_SLOTS, DEFAULT_PLAYER_NAMES, ROUND_PLAYERS } from './types'
 import { buzzerRoom } from './buzzer'
 import AnimatedBackground from './components/AnimatedBackground'
 import SetupScreen from './components/SetupScreen'
@@ -13,11 +13,15 @@ import StandingsScreen from './components/StandingsScreen'
 import GameEndScreen from './components/GameEndScreen'
 import './App.css'
 
-const ALL_PLAYERS = Array.from({ length: PLAYER_COUNT }, (_, i) => i)
-const NO_SCORES = ALL_PLAYERS.map(() => 0)
+const NO_SCORES = ALL_SLOTS.map(() => 0)
 
 // how many players the round sends through to the next one
-const PICK_COUNT: Record<RoundId, number> = { quiz: 3, race: 2, bid: 1, final: 0 }
+const PICK_COUNT: Record<RoundId, number> = {
+  quiz: ROUND_PLAYERS.race,
+  race: ROUND_PLAYERS.bid,
+  bid: ROUND_PLAYERS.final,
+  final: 0,
+}
 const NEXT_ROUND: Record<RoundId, RoundId> = { quiz: 'race', race: 'bid', bid: 'final', final: 'final' }
 
 function initialState(): GameState {
@@ -25,7 +29,7 @@ function initialState(): GameState {
     phase: 'setup',
     round: 'quiz',
     playerNames: DEFAULT_PLAYER_NAMES, // replaced by what the setup screen collects
-    active: ALL_PLAYERS,
+    active: ALL_SLOTS, // narrowed to the picked number of players when the game starts
     scores: NO_SCORES,
     roundStartScores: NO_SCORES,
     finalResult: null,
@@ -43,7 +47,7 @@ export default function App() {
 
   const advance = useCallback(() => {
     setState((prev) => {
-      if (prev.phase === 'title') return enterRound(prev, 'quiz', ALL_PLAYERS, NO_SCORES)
+      if (prev.phase === 'title') return enterRound(prev, 'quiz', prev.active, NO_SCORES)
       if (prev.phase === 'round-start') return { ...prev, phase: prev.round }
       // new game goes back to setup; the buzzer room still holds the names and the phones
       if (prev.phase === 'game-end') return initialState()
@@ -56,7 +60,8 @@ export default function App() {
   const goBack = useCallback(() => {
     setState((prev) => {
       const { phase, round } = prev
-      if (phase === 'title') return { ...prev, phase: 'setup' }
+      // the number of players can change again on the setup screen, so every slot is back in
+      if (phase === 'title') return { ...prev, phase: 'setup', active: ALL_SLOTS }
       if (phase === 'round-start') return round === 'quiz' ? { ...prev, phase: 'title' } : prev
       if (
         phase === 'quiz' ||
@@ -75,7 +80,7 @@ export default function App() {
   const startGame = useCallback((playerNames: string[], round: RoundId, active: number[]) => {
     setState((prev) => {
       if (prev.phase !== 'setup') return prev
-      if (round === 'quiz') return { ...prev, phase: 'title', playerNames }
+      if (round === 'quiz') return { ...prev, phase: 'title', playerNames, active }
       // recovery: start at a later round with whoever is still in; scores start level
       return enterRound({ ...prev, playerNames }, round, active, NO_SCORES)
     })

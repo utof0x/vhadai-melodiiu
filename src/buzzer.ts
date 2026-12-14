@@ -1,5 +1,5 @@
 import type { Peer } from 'peerjs'
-import { PLAYER_COUNT } from './types'
+import { ALL_SLOTS, DEFAULT_PLAYERS, MAX_PLAYERS, MIN_PLAYERS } from './types'
 
 // The game is the host of a buzz-in room: players' phones open the buzz-in page,
 // join by the room code and act as buzzers. The message format below is the one
@@ -12,10 +12,16 @@ const NAME_MAX = 20
 const HEARTBEAT_MS = 3000 // how often every phone is re-sent the state, as a sign of life
 const PHONE_STALE_MS = 12000 // a phone that pings and then goes quiet this long is treated as gone
 const SAVED_CODE_KEY = 'vhadai-room-code'
+const SAVED_COUNT_KEY = 'vhadai-player-count'
 const SAVED_CODE_ATTEMPTS = 4 // after a reload the old id can stay taken for a moment
 const SAVED_CODE_RETRY_MS = 1500
 
 export const BUZZER_URL = 'utof0x.github.io/buzz-in'
+
+// what the QR code holds; the room code rides along in the hash for the page to pick up
+export function buzzerJoinUrl(code: string) {
+  return `https://${BUZZER_URL}/#${code}`
+}
 
 // connecting: waiting for the PeerJS broker; open: phones can join; failed: keyboard only
 type RoomStatus = 'connecting' | 'open' | 'failed'
@@ -24,13 +30,13 @@ type RoomStatus = 'connecting' | 'open' | 'failed'
 // choice: every phone picks one of the options; reveal: the right option and who scored
 type BuzzStatus = 'lobby' | 'armed' | 'buzzed' | 'choice' | 'reveal'
 
-// point: right and in time; late: right but the last to answer; wrong; none: never answered
+// point: right and in time; late: right but not fast enough to score; wrong; none: never answered
 export type ChoiceResult = 'point' | 'late' | 'wrong' | 'none'
 
 export interface BuzzerSnapshot {
   code: string | null
   status: RoomStatus
-  names: string[] // per player slot, '' while nobody has typed or joined
+  names: string[] // per player slot, as many as the host picked; '' while nobody has typed or joined
   phones: boolean[] // per player slot, whether a phone is connected right now
 }
 
@@ -74,6 +80,24 @@ function saveCode(code: string) {
   }
 }
 
+// kept across a reload: a smaller default would turn returning phones away
+function loadSavedCount() {
+  try {
+    const count = Number(localStorage.getItem(SAVED_COUNT_KEY))
+    return Number.isInteger(count) && count >= MIN_PLAYERS && count <= MAX_PLAYERS ? count : DEFAULT_PLAYERS
+  } catch {
+    return DEFAULT_PLAYERS
+  }
+}
+
+function saveCount(count: number) {
+  try {
+    localStorage.setItem(SAVED_COUNT_KEY, String(count))
+  } catch {
+    // private mode: the count just won't survive a reload
+  }
+}
+
 function sameName(a: string | null, b: string) {
   return a !== null && a.trim().toLowerCase() === b.toLowerCase()
 }
@@ -84,8 +108,9 @@ export class BuzzerRoom {
   private code: string | null = null
   private status: RoomStatus = 'connecting'
 
-  private names: string[] = Array.from({ length: PLAYER_COUNT }, () => '')
-  private phoneNames: (string | null)[] = Array.from({ length: PLAYER_COUNT }, () => null) // what each slot's phone typed
+  private slotCount = loadSavedCount() // how many slots are in use; the arrays below always hold all of them
+  private names: string[] = ALL_SLOTS.map(() => '')
+  private phoneNames: (string | null)[] = ALL_SLOTS.map(() => null) // what each slot's phone typed
   private phones = new Map<string, Phone>() // connected phones by peer id
   private setupOpen = true
 
@@ -93,7 +118,7 @@ export class BuzzerRoom {
   private roundId = 0
   private winner: number | null = null
   private locked: number[] = [] // slots that already missed the current song
-  private active: number[] = Array.from({ length: PLAYER_COUNT }, (_, i) => i) // slots still in the game
+  private active: number[] = [...ALL_SLOTS] // slots still in the game
   private options: string[] = []
   private answers = new Map<number, number>() // slot -> picked option, for the choice on screen
   private correct: number | null = null
@@ -132,8 +157,8 @@ export class BuzzerRoom {
     return {
       code: this.code,
       status: this.status,
-      names: [...this.names],
-      phones: this.names.map((_, slot) => this.phoneAt(slot) !== undefined),
+      names: this.names.slice(0, this.slotCount),
+      phones: this.slots().map((slot) => this.phoneAt(slot) !== undefined),
     }
   }
 
@@ -142,12 +167,48 @@ export class BuzzerRoom {
     for (const listener of this.listeners) listener()
   }
 
+  private slots() {
+    return ALL_SLOTS.slice(0, this.slotCount)
+  }
+
   private phoneAt(slot: number) {
     for (const phone of this.phones.values()) if (phone.slot === slot) return phone
     return undefined
   }
 
+  // a returning player gets their old slot back; a new one takes an unnamed slot first
+  private freeSlotFor(name: string): number | undefined {
+    const free = this.slots().filter((slot) => !this.phoneAt(slot))
+    return (
+      free.find((s) => sameName(this.names[s], name) || sameName(this.phoneNames[s], name)) ??
+      free.find((s) => this.names[s].trim() === '') ??
+      free[0]
+    )
+  }
+
   // ── Setup ────────────────────────────────────────────
+  // how many players the game is for, and so how many phones fit; never goes
+  // below the phones already connected, so nobody is thrown out
+  setSlotCount(count: number) {
+    if (count < Math.max(MIN_PLAYERS, this.phones.size) || count > MAX_PLAYERS) return
+    this.slotCount = count
+    // phones sitting in the slots that just went away move to free ones, with their names
+    for (const phone of this.phones.values()) {
+      if (phone.slot < count) continue
+      const name = this.displayName(phone)
+      const slot = this.freeSlotFor(name)
+      if (slot === undefined) continue
+      this.names[phone.slot] = ''
+      this.phoneNames[phone.slot] = null
+      phone.slot = slot
+      this.names[slot] = name
+      this.phoneNames[slot] = phone.name
+    }
+    saveCount(count)
+    this.emit()
+    this.broadcast()
+  }
+
   setName(slot: number, name: string) {
     this.names[slot] = name.slice(0, NAME_MAX)
     this.emit()
@@ -179,13 +240,7 @@ export class BuzzerRoom {
       }
     }
 
-    const free = this.names.map((_, slot) => slot).filter((slot) => !this.phoneAt(slot))
-    // a returning player gets their old slot back; a new one takes an unnamed slot first
-    const slot =
-      free.find((s) => sameName(this.names[s], name) || sameName(this.phoneNames[s], name)) ??
-      free.find((s) => this.names[s].trim() === '') ??
-      free[0]
-
+    const slot = this.freeSlotFor(name)
     if (slot === undefined) {
       link.send({ type: 'rejected', reason: 'full' })
       return
