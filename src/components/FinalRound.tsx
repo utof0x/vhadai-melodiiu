@@ -10,7 +10,7 @@ import KeyHints from './KeyHints'
 // ready: waiting for the host to start the clock
 // playing: a melody is on and the clock runs
 // stopped: the player stopped the melody to answer; clock and music are paused
-// won / wrong / timeout: the final is over
+// won / timeout: the final is over; a wrong answer only costs time
 type Stage = 'ready' | 'playing' | 'stopped' | FinalResult['outcome']
 
 interface Props {
@@ -22,15 +22,13 @@ interface Props {
 const HINTS: Record<Stage, [string, string][]> = {
   ready: [['Space', 'старт'], ['←', 'назад']],
   playing: [['Space', 'стоп — гравець відповідає (або кнопка на телефоні)'], ['→', 'пропустити'], ['клік на номер', 'обрати мелодію']],
-  stopped: [['Enter', 'правильно'], ['Backspace', 'неправильно'], ['→', 'пропустити'], ['Esc', 'грати далі']],
+  stopped: [['Enter', 'правильно'], ['Backspace', 'неправильно, грати далі'], ['→', 'пропустити'], ['Esc', 'грати далі']],
   won: [['Space', 'далі']],
-  wrong: [['Space', 'далі']],
   timeout: [['Space', 'далі']],
 }
 
 const OUTCOME_TEXT: Record<FinalResult['outcome'], string> = {
   won: 'Усі мелодії вгадано!',
-  wrong: 'Неправильна відповідь',
   timeout: 'Час вийшов',
 }
 
@@ -41,12 +39,13 @@ export default function FinalRound({ playerIndex, onDone, onBack }: Props) {
   const [stage, setStage] = useState<Stage>('ready')
   const [guessed, setGuessed] = useState<boolean[]>(() => FINAL_SONGS.map(() => false))
   const [current, setCurrent] = useState(0)
+  const [missed, setMissed] = useState(false) // the last answer was wrong; shown until the next stop
   const [remainingMs, setRemainingMs] = useState(TOTAL_MS)
   const remainingRef = useRef(TOTAL_MS)
   // one element per melody, so a skipped one picks up where it left off when it comes round again
   const audiosRef = useRef<(HTMLAudioElement | null)[]>([])
 
-  const isOver = stage === 'won' || stage === 'wrong' || stage === 'timeout'
+  const isOver = stage === 'won' || stage === 'timeout'
   const guessedCount = guessed.filter(Boolean).length
   const canSkip = stage === 'playing' || stage === 'stopped'
 
@@ -109,12 +108,14 @@ export default function FinalRound({ playerIndex, onDone, onBack }: Props) {
 
   function stop() {
     pauseAll()
+    setMissed(false)
     setStage('stopped')
   }
 
   // jumps to a melody and plays it; also how a stopped melody is left unanswered
   function goTo(i: number) {
     pauseAll()
+    setMissed(false)
     setCurrent(i)
     playSong(i)
     setStage('playing')
@@ -135,9 +136,11 @@ export default function FinalRound({ playerIndex, onDone, onBack }: Props) {
 
   function judge(correct: boolean) {
     if (stage !== 'stopped') return
+    // a miss doesn't end the final: the same melody plays on and the clock runs again
     if (!correct) {
       playWrong()
-      setStage('wrong')
+      start()
+      setMissed(true)
       return
     }
     playDing()
@@ -167,7 +170,7 @@ export default function FinalRound({ playerIndex, onDone, onBack }: Props) {
       else if (e.code === 'Backspace') judge(false)
       else if (e.code === 'ArrowRight') skip()
       else if (e.code === 'Escape') start()
-    } else if (isForward && (stage === 'won' || stage === 'wrong' || stage === 'timeout')) {
+    } else if (isForward && (stage === 'won' || stage === 'timeout')) {
       onDone({ guessed: guessedCount, total: FINAL_SONGS.length, outcome: stage })
     }
   })
@@ -245,6 +248,16 @@ export default function FinalRound({ playerIndex, onDone, onBack }: Props) {
             >
               Пропустити →
             </button>
+          )}
+          {stage === 'playing' && missed && (
+            <motion.span
+              className="song-stage-answering lost"
+              initial={{ opacity: 0, scale: 0.7 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ type: 'spring', bounce: 0.45, duration: 0.5 }}
+            >
+              Ні! Слухаємо далі
+            </motion.span>
           )}
           {stage === 'stopped' && (
             <motion.span

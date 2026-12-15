@@ -1,4 +1,5 @@
 export type GamePhase =
+  | "splash"
   | "setup"
   | "title"
   | "round-start"
@@ -68,7 +69,7 @@ export interface RoundPlayer {
 export interface FinalResult {
   guessed: number;
   total: number;
-  outcome: "won" | "wrong" | "timeout";
+  outcome: "won" | "timeout"; // a wrong answer costs only time, so the clock is the only way to lose
 }
 
 export interface GameState {

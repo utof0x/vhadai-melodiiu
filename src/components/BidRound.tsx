@@ -31,8 +31,8 @@ const JUDGE_HINTS: [string, string][] = [
 const HINTS: Record<Stage, [string, string][]> = {
   opening: [['1 / 2', 'хто починає']],
   bidding: [
-    ['1 / 2', 'перебити ставку'],
-    ['↑ ↓', 'кількість нот'],
+    ['1 / 2', 'чия ставка'],
+    ['↑ ↓ або клік на ноту', 'кількість нот'],
     ['Space', 'стоп, грати ноти'],
     ['Esc', 'крок назад'],
   ],
@@ -52,7 +52,6 @@ export default function BidRound({ players, scores, onScore, onDone, onBack }: P
   const [songIndex, setSongIndex] = useState(0)
   const [stage, setStage] = useState<Stage>('opening')
   const [bid, setBid] = useState(BID_START)
-  const [ceiling, setCeiling] = useState(BID_START) // a bid has to stay below the one it beat
   const [holder, setHolder] = useState(0) // position in `players` of who holds the bid, once bidding began
   const [awarded, setAwarded] = useState<number | null>(null) // position that got the points
 
@@ -67,23 +66,18 @@ export default function BidRound({ players, scores, onScore, onDone, onBack }: P
   function openBidding(pos: number) {
     setHolder(pos)
     setBid(BID_START)
-    setCeiling(BID_START)
     setStage('bidding')
   }
 
-  // in the opening this picks who starts; after that it takes the bid over, one note lower
+  // in the opening this picks who starts; after that it hands the bid over,
+  // and the host sets the number they named by hand
   function pressPlayer(pos: number) {
-    if (stage === 'opening') {
-      openBidding(pos)
-    } else if (stage === 'bidding' && pos !== holder && bid > 1) {
-      setHolder(pos)
-      setCeiling(bid - 1)
-      setBid(bid - 1)
-    }
+    if (stage === 'opening') openBidding(pos)
+    else if (stage === 'bidding') setHolder(pos)
   }
 
   function changeBid(delta: number) {
-    setBid((b) => Math.min(ceiling, Math.max(1, b + delta)))
+    setBid((b) => Math.min(BID_START, Math.max(1, b + delta)))
   }
 
   // a miss gives the opponent one try; if they miss too, nobody scores
@@ -187,9 +181,16 @@ export default function BidRound({ players, scores, onScore, onDone, onBack }: P
                 <div className="clue-card neon-block">{clue}</div>
                 <div className="note-row">
                   {NOTES.map((n) => (
-                    <span key={n} className={`note-dot${n <= notes ? ' lit' : ''}`}>
+                    <button
+                      key={n}
+                      type="button"
+                      className={`note-dot${n <= notes ? ' lit' : ''}`}
+                      disabled={stage !== 'bidding'}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setBid(n)}
+                    >
                       {n}
-                    </span>
+                    </button>
                   ))}
                 </div>
                 <div className="bid-caption">

@@ -26,7 +26,7 @@ const NEXT_ROUND: Record<RoundId, RoundId> = { quiz: 'race', race: 'bid', bid: '
 
 function initialState(): GameState {
   return {
-    phase: 'setup',
+    phase: 'splash', // just the logo, until the host moves on to setup
     round: 'quiz',
     playerNames: DEFAULT_PLAYER_NAMES, // replaced by what the setup screen collects
     active: ALL_SLOTS, // narrowed to the picked number of players when the game starts
@@ -47,9 +47,10 @@ export default function App() {
 
   const advance = useCallback(() => {
     setState((prev) => {
+      if (prev.phase === 'splash') return { ...prev, phase: 'setup' }
       if (prev.phase === 'title') return enterRound(prev, 'quiz', prev.active, NO_SCORES)
       if (prev.phase === 'round-start') return { ...prev, phase: prev.round }
-      // new game goes back to setup; the buzzer room still holds the names and the phones
+      // a new game opens on the logo again; the buzzer room still holds the names and the phones
       if (prev.phase === 'game-end') return initialState()
       return prev
     })
@@ -116,7 +117,13 @@ export default function App() {
         return
       }
       // rounds and standings bind their own keys
-      if (state.phase !== 'title' && state.phase !== 'round-start' && state.phase !== 'game-end') return
+      if (
+        state.phase !== 'splash' &&
+        state.phase !== 'title' &&
+        state.phase !== 'round-start' &&
+        state.phase !== 'game-end'
+      )
+        return
       if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight') {
         e.preventDefault()
         advance()
@@ -132,9 +139,9 @@ export default function App() {
     buzzerRoom.connect()
   }, [])
 
-  // only while the setup screen is up may a joining phone rename its slot
+  // only before the game starts may a joining phone rename its slot
   useEffect(() => {
-    buzzerRoom.setSetupOpen(state.phase === 'setup')
+    buzzerRoom.setSetupOpen(state.phase === 'splash' || state.phase === 'setup')
   }, [state.phase])
 
   // knocked-out players' phones stay connected but go dead
@@ -151,6 +158,7 @@ export default function App() {
   return (
     <div className={`app${showHints ? '' : ' hints-hidden'}${state.round === 'final' && isPlaying ? ' tone-gold' : ''}`}>
       <AnimatedBackground mode={isPlaying ? 'rain' : 'idle'} tone={state.phase === 'final' ? 'gold' : 'purple'} />
+      {state.phase === 'splash' && <TitleScreen />}
       {state.phase === 'setup' && <SetupScreen onStart={startGame} />}
       {state.phase === 'title' && <TitleScreen />}
       {state.phase === 'round-start' && <TitleScreen round={state.round} />}

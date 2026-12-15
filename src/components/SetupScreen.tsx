@@ -21,7 +21,6 @@ export default function SetupScreen({ onStart }: Props) {
   // recovery after a reload or a crash: jump straight to a later round with whoever was still in
   const [round, setRound] = useState<RoundId>('quiz')
   const [playing, setPlaying] = useState<boolean[]>(() => ALL_SLOTS.map(() => true))
-  const [showQr, setShowQr] = useState(false)
 
   const count = room.names.length
   const connected = room.phones.filter(Boolean).length
@@ -51,10 +50,7 @@ export default function SetupScreen({ onStart }: Props) {
         <div className="setup-room">
           {room.status === 'open' && (
             <>
-              <button type="button" className="setup-room-open" onClick={() => setShowQr(true)}>
-                <span className="setup-room-code">{room.code}</span>
-                <span className="pill setup-room-qr">Показати QR-код</span>
-              </button>
+              <span className="setup-room-code">{room.code}</span>
               <span className="setup-room-note">
                 Кнопка на телефоні: <b>{BUZZER_URL}</b> → «Вгадай мелодію» → цей код
               </span>
@@ -134,9 +130,7 @@ export default function SetupScreen({ onStart }: Props) {
         </button>
       </motion.form>
 
-      {showQr && room.code && (
-        <RoomQr code={room.code} connected={connected} total={count} onClose={() => setShowQr(false)} />
-      )}
+      {room.status === 'open' && room.code && <RoomQr code={room.code} connected={connected} total={count} />}
     </div>
   )
 }
