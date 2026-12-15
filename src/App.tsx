@@ -3,6 +3,7 @@ import type { FinalResult, GameState, RoundId, RoundPlayer } from './types'
 import { ALL_SLOTS, DEFAULT_PLAYER_NAMES, ROUND_PLAYERS } from './types'
 import { buzzerRoom } from './buzzer'
 import AnimatedBackground from './components/AnimatedBackground'
+import PasswordScreen from './components/PasswordScreen'
 import SetupScreen from './components/SetupScreen'
 import TitleScreen from './components/TitleScreen'
 import QuizRound from './components/QuizRound'
@@ -41,7 +42,40 @@ function enterRound(prev: GameState, round: RoundId, active: number[], scores: n
   return { ...prev, phase: 'round-start', round, active, scores, roundStartScores: scores, finalResult: null }
 }
 
+const UNLOCKED_KEY = 'vhadai-unlocked'
+
+function loadUnlocked() {
+  try {
+    return sessionStorage.getItem(UNLOCKED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+// the PIN screen stands in front of the whole game; once entered it holds for the tab,
+// so a reload mid-game doesn't ask again
 export default function App() {
+  const [unlocked, setUnlocked] = useState(loadUnlocked)
+
+  const unlock = useCallback(() => {
+    try {
+      sessionStorage.setItem(UNLOCKED_KEY, '1')
+    } catch {
+      // private mode: the PIN will be asked again after a reload
+    }
+    setUnlocked(true)
+  }, [])
+
+  if (unlocked) return <Game />
+  return (
+    <div className="app">
+      <AnimatedBackground mode="idle" tone="purple" />
+      <PasswordScreen onUnlock={unlock} />
+    </div>
+  )
+}
+
+function Game() {
   const [state, setState] = useState<GameState>(() => initialState())
   const [showHints, setShowHints] = useState(true)
 
