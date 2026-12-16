@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Logo from './Logo'
 
 // Only stops someone who just opens the link: the PIN, like the songs, is readable in the
@@ -13,29 +13,30 @@ interface Props {
 export default function PasswordScreen({ onUnlock }: Props) {
   const [input, setInput] = useState('')
   const [shake, setShake] = useState(false)
+  const typed = useRef('') // the same digits, read by the key handler without a state updater
 
   useEffect(() => {
     let shakeTimer: ReturnType<typeof setTimeout> | undefined
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Backspace') {
-        setInput((prev) => prev.slice(0, -1))
-        return
-      }
-      if (!/^\d$/.test(e.key)) return
-      setInput((prev) => {
-        const next = prev + e.key
-        if (next === PASSWORD) {
+        typed.current = typed.current.slice(0, -1)
+      } else if (/^\d$/.test(e.key)) {
+        typed.current += e.key
+        if (typed.current === PASSWORD) {
+          typed.current = ''
           onUnlock()
-          return ''
+          return
         }
-        if (next.length >= PASSWORD.length) {
+        if (typed.current.length >= PASSWORD.length) {
+          typed.current = ''
           setShake(true)
           clearTimeout(shakeTimer)
           shakeTimer = setTimeout(() => setShake(false), 500)
-          return ''
         }
-        return next
-      })
+      } else {
+        return
+      }
+      setInput(typed.current)
     }
     window.addEventListener('keydown', onKey)
     return () => {

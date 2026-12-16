@@ -1,7 +1,8 @@
 import { useState, useCallback, useEffect, useMemo } from 'react'
-import type { FinalResult, GameState, RoundId, RoundPlayer } from './types'
+import type { FinalResult, GameState, RoundId, RoundPlayer, SongSetId } from './types'
 import { ALL_SLOTS, DEFAULT_PLAYER_NAMES, ROUND_PLAYERS } from './types'
 import { buzzerRoom } from './buzzer'
+import { SONG_SETS } from './data/songs'
 import AnimatedBackground from './components/AnimatedBackground'
 import PasswordScreen from './components/PasswordScreen'
 import SetupScreen from './components/SetupScreen'
@@ -25,6 +26,25 @@ const PICK_COUNT: Record<RoundId, number> = {
 }
 const NEXT_ROUND: Record<RoundId, RoundId> = { quiz: 'race', race: 'bid', bid: 'final', final: 'final' }
 
+const SONG_SET_KEY = 'vhadai-song-set'
+
+// the last pick is kept; with none, the real songs, so a forgotten switch never plays the test ones at the show
+function loadSongSet(): SongSetId {
+  try {
+    return localStorage.getItem(SONG_SET_KEY) === 'test' ? 'test' : 'real'
+  } catch {
+    return 'real'
+  }
+}
+
+function saveSongSet(songSet: SongSetId) {
+  try {
+    localStorage.setItem(SONG_SET_KEY, songSet)
+  } catch {
+    // private mode: the pick just won't survive a reload
+  }
+}
+
 function initialState(): GameState {
   return {
     phase: 'splash', // just the logo, until the host moves on to setup
@@ -34,6 +54,7 @@ function initialState(): GameState {
     scores: NO_SCORES,
     roundStartScores: NO_SCORES,
     finalResult: null,
+    songSet: loadSongSet(),
   }
 }
 
@@ -138,6 +159,11 @@ function Game() {
     })
   }, [])
 
+  const pickSongSet = useCallback((songSet: SongSetId) => {
+    saveSongSet(songSet)
+    setState((prev) => (prev.phase === 'setup' ? { ...prev, songSet } : prev))
+  }, [])
+
   const finishFinal = useCallback((finalResult: FinalResult) => {
     setState((prev) => ({ ...prev, phase: 'game-end', finalResult }))
   }, [])
@@ -187,25 +213,27 @@ function Game() {
     () => state.active.map((index) => ({ index, name: state.playerNames[index] })),
     [state.active, state.playerNames],
   )
+  const songs = SONG_SETS[state.songSet]
   const isPlaying = state.phase === 'quiz' || state.phase === 'race' || state.phase === 'bid' || state.phase === 'final'
 
   return (
     <div className={`app${showHints ? '' : ' hints-hidden'}${state.round === 'final' && isPlaying ? ' tone-gold' : ''}`}>
+      {state.songSet === 'test' && <span className="test-badge">Тест</span>}
       <AnimatedBackground mode={isPlaying ? 'rain' : 'idle'} tone={state.phase === 'final' ? 'gold' : 'purple'} />
       {state.phase === 'splash' && <TitleScreen />}
-      {state.phase === 'setup' && <SetupScreen onStart={startGame} />}
+      {state.phase === 'setup' && <SetupScreen songSet={state.songSet} onSongSet={pickSongSet} onStart={startGame} />}
       {state.phase === 'title' && <TitleScreen />}
       {state.phase === 'round-start' && <TitleScreen round={state.round} />}
       {state.phase === 'quiz' && (
-        <QuizRound players={players} scores={state.scores} onScore={addScore} onDone={finishRound} onBack={goBack} />
+        <QuizRound songs={songs.quiz} players={players} scores={state.scores} onScore={addScore} onDone={finishRound} onBack={goBack} />
       )}
       {state.phase === 'race' && (
-        <RaceRound players={players} scores={state.scores} onScore={addScore} onDone={finishRound} onBack={goBack} />
+        <RaceRound themes={songs.race} players={players} scores={state.scores} onScore={addScore} onDone={finishRound} onBack={goBack} />
       )}
       {state.phase === 'bid' && (
-        <BidRound players={players} scores={state.scores} onScore={addScore} onDone={finishRound} onBack={goBack} />
+        <BidRound songs={songs.bid} players={players} scores={state.scores} onScore={addScore} onDone={finishRound} onBack={goBack} />
       )}
-      {state.phase === 'final' && <FinalRound playerIndex={players[0].index} onDone={finishFinal} onBack={goBack} />}
+      {state.phase === 'final' && <FinalRound songs={songs.final} playerIndex={players[0].index} onDone={finishFinal} onBack={goBack} />}
       {state.phase === 'standings' && (
         <StandingsScreen
           round={state.round}

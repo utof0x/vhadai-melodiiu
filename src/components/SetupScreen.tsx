@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from 'react'
 import { motion } from 'framer-motion'
-import type { RoundId } from '../types'
+import type { RoundId, SongSetId } from '../types'
 import { ALL_SLOTS, DEFAULT_PLAYER_NAMES, MIN_PLAYERS, ROUND_ORDER, ROUND_PLAYERS, ROUND_TITLES } from '../types'
 import { BUZZER_URL, buzzerRoom } from '../buzzer'
 import Logo from './Logo'
@@ -8,12 +8,16 @@ import RoomQr from './RoomQr'
 
 const COUNT_OPTIONS = ALL_SLOTS.map((i) => i + 1).filter((n) => n >= MIN_PLAYERS)
 
+const SONG_SET_LABELS: Record<SongSetId, string> = { real: 'Справжні', test: 'Тестові' }
+
 interface Props {
+  songSet: SongSetId
+  onSongSet: (songSet: SongSetId) => void
   // `active` are the player slots still in the game when it starts at `round`
   onStart: (names: string[], round: RoundId, active: number[]) => void
 }
 
-export default function SetupScreen({ onStart }: Props) {
+export default function SetupScreen({ songSet, onSongSet, onStart }: Props) {
   // the names live in the buzzer room: a phone that joins fills in its own
   // slot, and the host can still type or fix any of them by hand
   const room = useSyncExternalStore(buzzerRoom.subscribe, buzzerRoom.getSnapshot)
@@ -121,6 +125,20 @@ export default function SetupScreen({ onStart }: Props) {
               onClick={() => setRound(r)}
             >
               {ROUND_TITLES[r].label}
+            </button>
+          ))}
+        </div>
+
+        <div className="setup-from">
+          <span className="setup-label">Пісні</span>
+          {(['real', 'test'] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              className={`setup-from-option${id === songSet ? ' on' : ''}`}
+              onClick={() => onSongSet(id)}
+            >
+              {SONG_SET_LABELS[id]}
             </button>
           ))}
         </div>

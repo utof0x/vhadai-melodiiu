@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import type { RoundPlayer } from '../types'
-import { RACE_POINTS, RACE_THEMES } from '../data/songs'
+import type { RaceTheme, RoundPlayer } from '../types'
+import { RACE_POINTS } from '../data/songs'
 import { buzzerRoom } from '../buzzer'
 import { playDing, playWrong } from '../sfx'
 import KeyHints from './KeyHints'
@@ -16,6 +16,7 @@ import SoundWave from './SoundWave'
 type Stage = 'board' | 'ready' | 'playing' | 'buzzed' | 'revealed'
 
 interface Props {
+  themes: RaceTheme[]
   players: RoundPlayer[]
   scores: number[]
   onScore: (playerIndex: number, delta: number) => void
@@ -31,9 +32,9 @@ const HINTS: Record<Stage, [string, string][]> = {
   revealed: [['Space', 'до тем']],
 }
 
-export default function RaceRound({ players, scores, onScore, onDone, onBack }: Props) {
+export default function RaceRound({ themes, players, scores, onScore, onDone, onBack }: Props) {
   const [stage, setStage] = useState<Stage>('board')
-  const [played, setPlayed] = useState<boolean[]>(() => RACE_THEMES.map(() => false))
+  const [played, setPlayed] = useState<boolean[]>(() => themes.map(() => false))
   const [current, setCurrent] = useState<number | null>(null)
   const [buzzer, setBuzzer] = useState<number | null>(null) // position in `players`
   const [lockedOut, setLockedOut] = useState<number[]>([]) // positions that already missed this song
@@ -41,8 +42,8 @@ export default function RaceRound({ players, scores, onScore, onDone, onBack }: 
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const phones = useSyncExternalStore(buzzerRoom.subscribe, buzzerRoom.getSnapshot).phones
 
-  const theme = current === null ? null : RACE_THEMES[current]
-  const allPlayed = RACE_THEMES.every((t, i) => !t.song || played[i])
+  const theme = current === null ? null : themes[current]
+  const allPlayed = themes.every((t, i) => !t.song || played[i])
 
   function stopAudio() {
     audioRef.current?.pause()
@@ -52,7 +53,7 @@ export default function RaceRound({ players, scores, onScore, onDone, onBack }: 
   useEffect(() => () => stopAudio(), [])
 
   function openTheme(i: number) {
-    if (stage !== 'board' || !RACE_THEMES[i]?.song || played[i]) return
+    if (stage !== 'board' || !themes[i]?.song || played[i]) return
     setCurrent(i)
     setBuzzer(null)
     setLockedOut([])
@@ -201,7 +202,7 @@ export default function RaceRound({ players, scores, onScore, onDone, onBack }: 
               exit={{ opacity: 0, scale: 0.95 }}
               transition={{ duration: 0.25 }}
             >
-              {RACE_THEMES.map((t, i) => {
+              {themes.map((t, i) => {
                 const state = played[i] ? 'played' : t.song ? 'open' : 'locked'
                 return (
                   <button

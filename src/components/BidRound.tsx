@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import type { RoundPlayer } from '../types'
-import { BID_POINTS, BID_SONGS, BID_START } from '../data/songs'
+import type { BidSong, RoundPlayer } from '../types'
+import { BID_POINTS, BID_START } from '../data/songs'
 import { playDing, playWrong } from '../sfx'
 import KeyHints from './KeyHints'
 import PlayerPlate from './PlayerPlate'
@@ -15,6 +15,7 @@ import PlayerPlate from './PlayerPlate'
 type Stage = 'opening' | 'bidding' | 'guessing' | 'stealing' | 'revealed'
 
 interface Props {
+  songs: BidSong[]
   players: RoundPlayer[] // exactly two
   scores: number[]
   onScore: (playerIndex: number, delta: number) => void
@@ -48,15 +49,15 @@ function noteWord(n: number) {
   return n < 5 ? 'ноти' : 'нот'
 }
 
-export default function BidRound({ players, scores, onScore, onDone, onBack }: Props) {
+export default function BidRound({ songs, players, scores, onScore, onDone, onBack }: Props) {
   const [songIndex, setSongIndex] = useState(0)
   const [stage, setStage] = useState<Stage>('opening')
   const [bid, setBid] = useState(BID_START)
   const [holder, setHolder] = useState(0) // position in `players` of who holds the bid, once bidding began
   const [awarded, setAwarded] = useState<number | null>(null) // position that got the points
 
-  const { clue, song } = BID_SONGS[songIndex]
-  const isLast = songIndex >= BID_SONGS.length - 1
+  const { clue, song } = songs[songIndex]
+  const isLast = songIndex >= songs.length - 1
   const isGuessing = stage === 'guessing' || stage === 'stealing'
 
   // who is up, and how many notes they get
@@ -154,7 +155,7 @@ export default function BidRound({ players, scores, onScore, onDone, onBack }: P
       <div className="round-header">
         <span className="pill gold-pill">10 нот</span>
         <span className="round-header-theme">
-          Мелодія {songIndex + 1} / {BID_SONGS.length}
+          Мелодія {songIndex + 1} / {songs.length}
         </span>
       </div>
 

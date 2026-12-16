@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import type { FinalResult } from '../types'
+import type { FinalResult, Song } from '../types'
 import { ALL_SLOTS } from '../types'
-import { FINAL_SECONDS, FINAL_SONGS } from '../data/songs'
+import { FINAL_SECONDS } from '../data/songs'
 import { buzzerRoom } from '../buzzer'
 import { playDing, playWrong } from '../sfx'
 import KeyHints from './KeyHints'
@@ -14,6 +14,7 @@ import KeyHints from './KeyHints'
 type Stage = 'ready' | 'playing' | 'stopped' | FinalResult['outcome']
 
 interface Props {
+  songs: Song[]
   playerIndex: number // the finalist, whose phone works as the stop button
   onDone: (result: FinalResult) => void
   onBack: () => void
@@ -35,9 +36,9 @@ const OUTCOME_TEXT: Record<FinalResult['outcome'], string> = {
 const TOTAL_MS = FINAL_SECONDS * 1000
 const WAVE_BARS = [0.35, 0.7, 1, 0.55, 0.8]
 
-export default function FinalRound({ playerIndex, onDone, onBack }: Props) {
+export default function FinalRound({ songs, playerIndex, onDone, onBack }: Props) {
   const [stage, setStage] = useState<Stage>('ready')
-  const [guessed, setGuessed] = useState<boolean[]>(() => FINAL_SONGS.map(() => false))
+  const [guessed, setGuessed] = useState<boolean[]>(() => songs.map(() => false))
   const [current, setCurrent] = useState(0)
   const [missed, setMissed] = useState(false) // the last answer was wrong; shown until the next stop
   const [remainingMs, setRemainingMs] = useState(TOTAL_MS)
@@ -52,7 +53,7 @@ export default function FinalRound({ playerIndex, onDone, onBack }: Props) {
   function playSong(i: number) {
     let audio = audiosRef.current[i]
     if (!audio) {
-      const src = FINAL_SONGS[i].minus
+      const src = songs[i].minus
       if (!src) return
       audio = new Audio(src)
       audio.loop = true
@@ -69,8 +70,8 @@ export default function FinalRound({ playerIndex, onDone, onBack }: Props) {
 
   // next not-yet-guessed melody after `from`, wrapping round; null when none is left
   function nextPending(from: number, state: boolean[]): number | null {
-    for (let step = 1; step <= FINAL_SONGS.length; step++) {
-      const i = (from + step) % FINAL_SONGS.length
+    for (let step = 1; step <= songs.length; step++) {
+      const i = (from + step) % songs.length
       if (!state[i]) return i
     }
     return null
@@ -171,7 +172,7 @@ export default function FinalRound({ playerIndex, onDone, onBack }: Props) {
       else if (e.code === 'ArrowRight') skip()
       else if (e.code === 'Escape') start()
     } else if (isForward && (stage === 'won' || stage === 'timeout')) {
-      onDone({ guessed: guessedCount, total: FINAL_SONGS.length, outcome: stage })
+      onDone({ guessed: guessedCount, total: songs.length, outcome: stage })
     }
   })
 
@@ -209,7 +210,7 @@ export default function FinalRound({ playerIndex, onDone, onBack }: Props) {
       <div className="round-body">
         <div className="final-row">
           <div className="final-discs">
-            {FINAL_SONGS.map((_, i) => (
+            {songs.map((_, i) => (
               <button
                 key={i}
                 type="button"
@@ -237,7 +238,7 @@ export default function FinalRound({ playerIndex, onDone, onBack }: Props) {
         </div>
 
         <div className="final-status">
-          {stage === 'ready' && <span className="song-stage-note">{FINAL_SONGS.length} мелодій · {FINAL_SECONDS} секунд</span>}
+          {stage === 'ready' && <span className="song-stage-note">{songs.length} мелодій · {FINAL_SECONDS} секунд</span>}
           {canSkip && (
             <button
               type="button"
@@ -278,7 +279,7 @@ export default function FinalRound({ playerIndex, onDone, onBack }: Props) {
             >
               <span className={`song-stage-answering${stage === 'won' ? '' : ' lost'}`}>{OUTCOME_TEXT[stage]}</span>
               <ol className="final-answers">
-                {FINAL_SONGS.map((song, i) => (
+                {songs.map((song, i) => (
                   <li key={i} className={guessed[i] ? 'guessed' : ''}>
                     <b>{song.name}</b> — {song.artist}
                   </li>

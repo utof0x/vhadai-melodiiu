@@ -61,6 +61,17 @@ export interface QuizSong {
   correct: number; // index into options
 }
 
+// one full game's worth of songs
+export interface SongSet {
+  quiz: QuizSong[];
+  race: RaceTheme[]; // 8 tiles, laid out in two columns
+  bid: BidSong[];
+  final: Song[];
+}
+
+// test: placeholders to rehearse with; real: the show's songs
+export type SongSetId = "test" | "real";
+
 export interface RoundPlayer {
   index: number; // into GameState.playerNames / scores
   name: string;
@@ -80,4 +91,5 @@ export interface GameState {
   scores: number[]; // per player; quiz points stay in the quiz, race points carry over into the bid round
   roundStartScores: number[]; // scores as the current round began, restored when the round is replayed
   finalResult: FinalResult | null;
+  songSet: SongSetId; // picked on the setup screen
 }

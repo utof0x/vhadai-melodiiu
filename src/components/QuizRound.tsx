@@ -1,9 +1,9 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import type { RoundPlayer } from '../types'
+import type { QuizSong, RoundPlayer } from '../types'
 import type { ChoiceResult } from '../buzzer'
 import { buzzerRoom } from '../buzzer'
-import { QUIZ_POINTS, QUIZ_SCORERS, QUIZ_SONGS } from '../data/songs'
+import { QUIZ_POINTS, QUIZ_SCORERS } from '../data/songs'
 import { hotkeyFor, hotkeyPos, hotkeyRange } from '../keys'
 import { playDing } from '../sfx'
 import KeyHints from './KeyHints'
@@ -16,6 +16,7 @@ import SoundWave from './SoundWave'
 type Stage = 'ready' | 'playing' | 'revealed'
 
 interface Props {
+  songs: QuizSong[]
   players: RoundPlayer[]
   scores: number[]
   onScore: (playerIndex: number, delta: number) => void
@@ -38,7 +39,7 @@ const RESULT_NOTE: Record<ChoiceResult, string> = {
   none: 'без відповіді',
 }
 
-export default function QuizRound({ players, scores, onScore, onDone, onBack }: Props) {
+export default function QuizRound({ songs, players, scores, onScore, onDone, onBack }: Props) {
   const [songIndex, setSongIndex] = useState(0)
   const [stage, setStage] = useState<Stage>('ready')
   const [answers, setAnswers] = useState<Answer[]>([]) // in the order they came in
@@ -46,8 +47,8 @@ export default function QuizRound({ players, scores, onScore, onDone, onBack }: 
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const phones = useSyncExternalStore(buzzerRoom.subscribe, buzzerRoom.getSnapshot).phones
 
-  const quiz = QUIZ_SONGS[songIndex]
-  const isLast = songIndex >= QUIZ_SONGS.length - 1
+  const quiz = songs[songIndex]
+  const isLast = songIndex >= songs.length - 1
 
   // only the first few right answers score; wrong ones don't use up a place
   function resultFor(pos: number): ChoiceResult {
@@ -185,7 +186,7 @@ export default function QuizRound({ players, scores, onScore, onDone, onBack }: 
       <div className="round-header">
         <span className="pill gold-pill">Розминка</span>
         <span className="round-header-theme">
-          Мелодія {songIndex + 1} / {QUIZ_SONGS.length}
+          Мелодія {songIndex + 1} / {songs.length}
         </span>
       </div>
 

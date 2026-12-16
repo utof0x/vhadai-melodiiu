@@ -65,6 +65,24 @@ input {
   background: radial-gradient(ellipse at center, #2a1503 0%, #070300 78%);
 }
 
+/* marks a game played with the test songs, on every screen */
+.test-badge {
+  position: absolute;
+  top: 1.6vh;
+  left: 1.4vw;
+  z-index: 3;
+  padding: 0.3em 0.9em;
+  border: 2px solid var(--danger);
+  border-radius: 999px;
+  font-size: clamp(11px, 0.9vw, 15px);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--danger);
+  background: rgba(255, 90, 110, 0.12);
+  pointer-events: none;
+}
+
 /* ── Screen wrapper ────────────────────────────────── */
 .screen {
   width: 100%;
