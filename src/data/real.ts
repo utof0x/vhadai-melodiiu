@@ -86,14 +86,14 @@ export const REAL_SONGS: SongSet = {
 
   // 8 tiles, laid out in two columns; the title is the hint
   race: [
-    { title: "Столиця Греції", song: AFINY },
+    { title: "Карпатська ягода", song: AFINY },
     { title: "Розшукується чоловік", song: WHERE_IS_MY_HUSBAND },
-    { title: "Модель «Боїнга»", song: B747 },
-    { title: "Пазл не збирається", song: NE_SKLADAIETSIA },
-    { title: "Порошок від болю", song: NIMESYL },
+    { title: "Гореницька маршрутка", song: B747 },
+    { title: "Про складні стосунки", song: NE_SKLADAIETSIA },
+    { title: "Гість з аптечки", song: NIMESYL },
     { title: "Закохатися вдруге", song: LOVE_AGAIN },
-    { title: "Без поспіху", song: POVILNO },
-    { title: "Найвідданіший шанувальник", song: FANAT },
+    { title: "Бажання зупинити мить", song: POVILNO },
+    { title: "Коли симпатія переростає у захоплення", song: FANAT },
   ],
 
   // the host reads the clue, then the pianist plays the notes
