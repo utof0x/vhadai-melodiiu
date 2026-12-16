@@ -1,3 +1,5 @@
+import { toggleGameQr } from '../gameQr'
+
 interface Props {
   hints: [key: string, label: string][]
 }
@@ -12,6 +14,16 @@ export default function KeyHints({ hints }: Props) {
           {label}
         </span>
       ))}
+      <button
+        type="button"
+        className="key-hint key-hint-button"
+        // keeps keyboard focus off the button, so Space/Enter never press it
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={toggleGameQr}
+      >
+        <kbd>Q</kbd>
+        QR для телефонів
+      </button>
       <span className="key-hint">
         <kbd>H</kbd>
         сховати

@@ -112,6 +112,7 @@ export class BuzzerRoom {
   private names: string[] = ALL_SLOTS.map(() => '')
   private phoneNames: (string | null)[] = ALL_SLOTS.map(() => null) // what each slot's phone typed
   private phones = new Map<string, Phone>() // connected phones by peer id
+  private deviceSlots = new Map<string, number>() // the slot each phone last held, so it gets it back on rejoin
   private setupOpen = true
 
   private buzzStatus: BuzzStatus = 'lobby'
@@ -176,14 +177,18 @@ export class BuzzerRoom {
     return undefined
   }
 
-  // a returning player gets their old slot back; a new one takes an unnamed slot first
-  private freeSlotFor(name: string): number | undefined {
+  // a returning phone gets its old slot back, by device or by name; a new one takes an
+  // unnamed slot before the game, and once it is on, a slot of someone still playing
+  private freeSlotFor(name: string, deviceId: string | null = null): number | undefined {
     const free = this.slots().filter((slot) => !this.phoneAt(slot))
-    return (
-      free.find((s) => sameName(this.names[s], name) || sameName(this.phoneNames[s], name)) ??
-      free.find((s) => this.names[s].trim() === '') ??
-      free[0]
-    )
+    const own = deviceId === null ? undefined : this.deviceSlots.get(deviceId)
+    const returning =
+      free.find((s) => s === own) ??
+      free.find((s) => sameName(this.names[s], name) || sameName(this.phoneNames[s], name))
+    const fresh = this.setupOpen
+      ? free.find((s) => this.names[s].trim() === '')
+      : free.find((s) => this.active.includes(s))
+    return returning ?? fresh ?? free[0]
   }
 
   // ── Setup ────────────────────────────────────────────
@@ -201,6 +206,7 @@ export class BuzzerRoom {
       this.names[phone.slot] = ''
       this.phoneNames[phone.slot] = null
       phone.slot = slot
+      if (phone.deviceId !== null) this.deviceSlots.set(phone.deviceId, slot)
       this.names[slot] = name
       this.phoneNames[slot] = phone.name
     }
@@ -240,13 +246,14 @@ export class BuzzerRoom {
       }
     }
 
-    const slot = this.freeSlotFor(name)
+    const slot = this.freeSlotFor(name, deviceId)
     if (slot === undefined) {
       link.send({ type: 'rejected', reason: 'full' })
       return
     }
 
     this.phones.set(link.peerId, { link, name, joinedAt: Date.now(), slot, deviceId, lastSeen: Date.now(), pings: false })
+    if (deviceId !== null) this.deviceSlots.set(deviceId, slot)
     this.phoneNames[slot] = name
     if (this.setupOpen) this.names[slot] = name
     this.emit()

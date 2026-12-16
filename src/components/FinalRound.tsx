@@ -10,8 +10,9 @@ import KeyHints from './KeyHints'
 // ready: waiting for the host to start the clock
 // playing: a melody is on and the clock runs
 // stopped: the player stopped the melody to answer; clock and music are paused
+// overtime: time ran out with one melody left; the finalist still gets one answer
 // won / timeout: the final is over; a wrong answer only costs time
-type Stage = 'ready' | 'playing' | 'stopped' | FinalResult['outcome']
+type Stage = 'ready' | 'playing' | 'stopped' | 'overtime' | FinalResult['outcome']
 
 interface Props {
   songs: Song[]
@@ -24,8 +25,9 @@ const HINTS: Record<Stage, [string, string][]> = {
   ready: [['Space', 'старт'], ['←', 'назад']],
   playing: [['Space', 'стоп — гравець відповідає (або кнопка на телефоні)'], ['→', 'пропустити'], ['клік на номер', 'обрати мелодію']],
   stopped: [['Enter', 'правильно'], ['Backspace', 'неправильно, грати далі'], ['→', 'пропустити'], ['Esc', 'грати далі']],
+  overtime: [['Enter', 'правильно'], ['Backspace', 'неправильно']],
   won: [['Space', 'далі']],
-  timeout: [['Space', 'далі']],
+  timeout: [['Space', 'показати пісні']],
 }
 
 const OUTCOME_TEXT: Record<FinalResult['outcome'], string> = {
@@ -34,6 +36,9 @@ const OUTCOME_TEXT: Record<FinalResult['outcome'], string> = {
 }
 
 const TOTAL_MS = FINAL_SECONDS * 1000
+const WRONG_VOLUME = 0.3 // the miss sound, softer than in the other rounds
+// with this few melodies left when time runs out, the finalist still gets to answer
+const OVERTIME_LEFT = 1
 const WAVE_BARS = [0.35, 0.7, 1, 0.55, 0.8]
 
 export default function FinalRound({ songs, playerIndex, onDone, onBack }: Props) {
@@ -41,6 +46,7 @@ export default function FinalRound({ songs, playerIndex, onDone, onBack }: Props
   const [guessed, setGuessed] = useState<boolean[]>(() => songs.map(() => false))
   const [current, setCurrent] = useState(0)
   const [missed, setMissed] = useState(false) // the last answer was wrong; shown until the next stop
+  const [revealed, setRevealed] = useState(false) // after a timeout the songs stay hidden until Space
   const [remainingMs, setRemainingMs] = useState(TOTAL_MS)
   const remainingRef = useRef(TOTAL_MS)
   // one element per melody, so a skipped one picks up where it left off when it comes round again
@@ -85,8 +91,15 @@ export default function FinalRound({ songs, playerIndex, onDone, onBack }: Props
 
   const timeUp = useEffectEvent(() => {
     pauseAll()
-    playWrong()
-    setStage('timeout')
+    playWrong(WRONG_VOLUME)
+    // one melody short: the finalist answers it now, with the music off
+    const left = songs.length - guessedCount
+    if (left <= OVERTIME_LEFT) {
+      const next = guessed[current] ? nextPending(current, guessed) : current
+      if (next !== null) setCurrent(next)
+      setMissed(false)
+      setStage('overtime')
+    } else setStage('timeout')
   })
 
   useEffect(() => {
@@ -130,16 +143,27 @@ export default function FinalRound({ songs, playerIndex, onDone, onBack }: Props
 
   // clicking a number picks that melody; clicking the current one stops or resumes it
   function clickDisc(i: number) {
-    if (isOver || guessed[i]) return
+    if (isOver || stage === 'overtime' || guessed[i]) return
     if (i !== current || stage !== 'playing') goTo(i)
     else stop()
   }
 
   function judge(correct: boolean) {
+    if (stage === 'overtime') {
+      if (correct) {
+        playDing()
+        setGuessed(guessed.map((g, i) => (i === current ? true : g)))
+        setStage('won')
+      } else {
+        playWrong(WRONG_VOLUME)
+        setStage('timeout')
+      }
+      return
+    }
     if (stage !== 'stopped') return
     // a miss doesn't end the final: the same melody plays on and the clock runs again
     if (!correct) {
-      playWrong()
+      playWrong(WRONG_VOLUME)
       start()
       setMissed(true)
       return
@@ -171,6 +195,11 @@ export default function FinalRound({ songs, playerIndex, onDone, onBack }: Props
       else if (e.code === 'Backspace') judge(false)
       else if (e.code === 'ArrowRight') skip()
       else if (e.code === 'Escape') start()
+    } else if (stage === 'overtime') {
+      if (e.code === 'Enter') judge(true)
+      else if (e.code === 'Backspace') judge(false)
+    } else if (isForward && stage === 'timeout' && !revealed) {
+      setRevealed(true)
     } else if (isForward && (stage === 'won' || stage === 'timeout')) {
       onDone({ guessed: guessedCount, total: songs.length, outcome: stage })
     }
@@ -193,7 +222,7 @@ export default function FinalRound({ songs, playerIndex, onDone, onBack }: Props
   useEffect(() => {
     if (stage === 'playing') {
       buzzerRoom.arm(ALL_SLOTS.filter((i) => i !== playerIndex))
-    } else if (stage === 'stopped') buzzerRoom.showBuzzed(playerIndex)
+    } else if (stage === 'stopped' || stage === 'overtime') buzzerRoom.showBuzzed(playerIndex)
     else buzzerRoom.idle()
   }, [stage, playerIndex])
 
@@ -260,6 +289,16 @@ export default function FinalRound({ songs, playerIndex, onDone, onBack }: Props
               Ні! Слухаємо далі
             </motion.span>
           )}
+          {stage === 'overtime' && (
+            <motion.span
+              className="song-stage-answering"
+              initial={{ opacity: 0, scale: 0.7 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ type: 'spring', bounce: 0.45, duration: 0.5 }}
+            >
+              Час вийшов! Остання відповідь?
+            </motion.span>
+          )}
           {stage === 'stopped' && (
             <motion.span
               className="song-stage-answering"
@@ -278,19 +317,21 @@ export default function FinalRound({ songs, playerIndex, onDone, onBack }: Props
               transition={{ duration: 0.35 }}
             >
               <span className={`song-stage-answering${stage === 'won' ? '' : ' lost'}`}>{OUTCOME_TEXT[stage]}</span>
-              <ol className="final-answers">
-                {songs.map((song, i) => (
-                  <li key={i} className={guessed[i] ? 'guessed' : ''}>
-                    <b>{song.name}</b> — {song.artist}
-                  </li>
-                ))}
-              </ol>
+              {(stage === 'won' || revealed) && (
+                <ol className="final-answers">
+                  {songs.map((song, i) => (
+                    <li key={i} className={guessed[i] ? 'guessed' : ''}>
+                      <b>{song.name}</b> — {song.artist}
+                    </li>
+                  ))}
+                </ol>
+              )}
             </motion.div>
           )}
         </div>
       </div>
 
-      <KeyHints hints={HINTS[stage]} />
+      <KeyHints hints={stage === 'timeout' && revealed ? HINTS.won : HINTS[stage]} />
     </div>
   )
 }

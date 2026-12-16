@@ -6,6 +6,7 @@ import { SONG_SETS } from './data/songs'
 import AnimatedBackground from './components/AnimatedBackground'
 import PasswordScreen from './components/PasswordScreen'
 import SetupScreen from './components/SetupScreen'
+import GameQr from './components/GameQr'
 import TitleScreen from './components/TitleScreen'
 import QuizRound from './components/QuizRound'
 import RaceRound from './components/RaceRound'
@@ -234,6 +235,7 @@ function Game() {
         <BidRound songs={songs.bid} players={players} scores={state.scores} onScore={addScore} onDone={finishRound} onBack={goBack} />
       )}
       {state.phase === 'final' && <FinalRound songs={songs.final} playerIndex={players[0].index} onDone={finishFinal} onBack={goBack} />}
+      {state.phase !== 'splash' && state.phase !== 'setup' && <GameQr players={players} />}
       {state.phase === 'standings' && (
         <StandingsScreen
           round={state.round}

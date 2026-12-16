@@ -10,8 +10,10 @@ const ENKARAPISTA = real("enkarapista", "Енкарапіста", "Drevo");
 const BOY = real("boy", "Boy", "Кажанна");
 const OOPS = real("oops", "Oops!… I Did It Again", "Britney Spears");
 const RMB = real("rmb", "RMB (Ring My Bell)", "Aitch");
-// these four come from «Хто зверху», whose audio is already in public/audio
+// these six come from «Хто зверху», whose audio is already in public/audio
 const HAPPIEST_YEAR = track("gs-2", "Happiest Year", "Jaymes Young");
+const EMERALD_SKY = track("gs-4", "Смарагдове небо", "Drevo");
+const STAR = track("gs-7", "Зірочка палай", "Аня Трінчер");
 const TURN_IT_UP = track("gs-5", "Додай гучності", "Jerry Heil");
 const VASYLYNA = track("gs-6", "Василина", "DZIDZIO");
 const MARSHRUTKA = track("gs-8", "Маршрутка", "Скрябін");
@@ -40,7 +42,7 @@ const live = (name: string, artist: string): Song => ({ name, artist });
 
 export const REAL_SONGS: SongSet = {
   // warm-up: everyone picks one of three options on their phone.
-  // No option names a song from a later round, so nothing gets spoiled.
+  // Every option names a different song, and none names a song from a later round.
   quiz: [
     {
       song: OOPS,
@@ -54,7 +56,7 @@ export const REAL_SONGS: SongSet = {
     },
     {
       song: ENKARAPISTA,
-      options: ["Смарагдове небо — Drevo", "Стефанія — Kalush Orchestra", "Енкарапіста — Drevo"],
+      options: ["Плакала — KAZKA", "Стефанія — Kalush Orchestra", "Енкарапіста — Drevo"],
       correct: 2,
     },
     {
@@ -64,7 +66,7 @@ export const REAL_SONGS: SongSet = {
     },
     {
       song: BOY,
-      options: ["Boy — Кажанна", "Baby — Justin Bieber", "Boys — Charli XCX"],
+      options: ["Boy — Кажанна", "Bones — Imagine Dragons", "Bad Guy — Billie Eilish"],
       correct: 0,
     },
     {
@@ -74,8 +76,18 @@ export const REAL_SONGS: SongSet = {
     },
     {
       song: RMB,
-      options: ["Ring My Bell — Anita Ward", "RMB (Ring My Bell) — Aitch", "Taste (Make It Shake) — Aitch"],
+      options: ["Baby — Aitch, Ashanti", "RMB (Ring My Bell) — Aitch", "Taste (Make It Shake) — Aitch"],
       correct: 1,
+    },
+    {
+      song: EMERALD_SKY,
+      options: ["Без бою — Океан Ельзи", "Смарагдове небо — Drevo", "Teresa & Maria — alyona alyona, Jerry Heil"],
+      correct: 1,
+    },
+    {
+      song: STAR,
+      options: ["Тримай — Христина Соловій", "Ой у лузі червона калина — Андрій Хливнюк", "Зірочка палай — Аня Трінчер"],
+      correct: 2,
     },
     {
       song: TURN_IT_UP,
