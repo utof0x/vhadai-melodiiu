@@ -68,4 +68,9 @@ export const TEST_SONGS: SongSet = {
     STAR,
     EMERALD_SKY,
   ],
+
+  tiebreak: {
+    clue: "Під ялинкою їй не потрібні подарунки — лише одна людина",
+    song: { name: "All I Want for Christmas Is You", artist: "Mariah Carey" },
+  },
 };

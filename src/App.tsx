@@ -242,6 +242,8 @@ function Game() {
           players={players}
           scores={state.scores}
           pickCount={PICK_COUNT[state.round]}
+          // only the tie for the final gets a song; earlier ties the host settles by hand
+          tiebreak={state.round === 'bid' ? songs.tiebreak : null}
           onConfirm={confirmStandings}
           onBack={goBack}
         />

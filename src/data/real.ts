@@ -126,4 +126,10 @@ export const REAL_SONGS: SongSet = {
   ],
 
   final: [CHERVONYI_MAK, PINAKOLADA, YAPONIIA, STILL_LOVING_YOU, LYUDY, MARGARYTA, A_SHCHO],
+
+  // only if the two players tie after round 2; the pianist plays it, first to guess goes to the final
+  tiebreak: {
+    clue: "Під ялинкою їй не потрібні подарунки — лише одна людина",
+    song: live("All I Want for Christmas Is You", "Mariah Carey"),
+  },
 };

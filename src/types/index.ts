@@ -67,6 +67,7 @@ export interface SongSet {
   race: RaceTheme[]; // 8 tiles, laid out in two columns
   bid: BidSong[];
   final: Song[];
+  tiebreak: BidSong; // played live, only on a tie for the place in the final
 }
 
 // test: placeholders to rehearse with; real: the show's songs
