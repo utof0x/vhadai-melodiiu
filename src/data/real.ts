@@ -10,6 +10,7 @@ const ENKARAPISTA = real("enkarapista", "Енкарапіста", "Drevo");
 const BOY = real("boy", "Boy", "Кажанна");
 const OOPS = real("oops", "Oops!… I Did It Again", "Britney Spears");
 const RMB = real("rmb", "RMB (Ring My Bell)", "Aitch");
+const YA_I_SARA = real("ya-i-sara", "Я і Сара", "DZIDZIO");
 // these six come from «Хто зверху», whose audio is already in public/audio
 const HAPPIEST_YEAR = track("gs-2", "Happiest Year", "Jaymes Young");
 const EMERALD_SKY = track("gs-4", "Смарагдове небо", "Drevo");
@@ -51,7 +52,7 @@ export const REAL_SONGS: SongSet = {
     },
     {
       song: VASYLYNA,
-      options: ["Василина — DZIDZIO", "Я і Сара — DZIDZIO", "Обійми — Океан Ельзи"],
+      options: ["Василина — DZIDZIO", "Червона рута — Софія Ротару", "Обійми — Океан Ельзи"],
       correct: 0,
     },
     {
@@ -77,6 +78,11 @@ export const REAL_SONGS: SongSet = {
     {
       song: RMB,
       options: ["Baby — Aitch, Ashanti", "RMB (Ring My Bell) — Aitch", "Taste (Make It Shake) — Aitch"],
+      correct: 1,
+    },
+    {
+      song: YA_I_SARA,
+      options: ["Дикі танці — Руслана", "Я і Сара — DZIDZIO", "1944 — Jamala"],
       correct: 1,
     },
     {
