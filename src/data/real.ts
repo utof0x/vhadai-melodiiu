@@ -6,7 +6,7 @@ import { track } from "./track";
 const real = (file: string, name: string, artist: string): Song => track(`real/${file}`, name, artist);
 
 // warm-up
-const ENKARAPISTA = real("enkarapista", "Енкарапіста", "Drevo");
+const NE_SKLADAIETSIA = real("ne-skladaietsia", "Не складається", "Макс Барських");
 const BOY = real("boy", "Boy", "Кажанна");
 const OOPS = real("oops", "Oops!… I Did It Again", "Britney Spears");
 const RMB = real("rmb", "RMB (Ring My Bell)", "Aitch");
@@ -23,7 +23,7 @@ const MARSHRUTKA = track("gs-8", "Маршрутка", "Скрябін");
 const WHERE_IS_MY_HUSBAND = real("where-is-my-husband", "Where Is My Husband!", "RAYE");
 const LOVE_AGAIN = real("love-again", "Love Again", "Dua Lipa");
 const B747 = real("747", "747", "Dorofeeva");
-const NE_SKLADAIETSIA = real("ne-skladaietsia", "Не складається", "Макс Барських");
+const ENKARAPISTA = real("enkarapista", "Енкарапіста", "Drevo");
 const NIMESYL = real("nimesyl", "Німесил", "Шугар");
 const AFINY = real("afiny", "Афіни", "Фіїнка");
 const POVILNO = real("povilno", "Повільно", "ADAM");
@@ -56,8 +56,8 @@ export const REAL_SONGS: SongSet = {
       correct: 0,
     },
     {
-      song: ENKARAPISTA,
-      options: ["Плакала — KAZKA", "Стефанія — Kalush Orchestra", "Енкарапіста — Drevo"],
+      song: NE_SKLADAIETSIA,
+      options: ["Плакала — KAZKA", "Стефанія — Kalush Orchestra", "Не складається — Макс Барських"],
       correct: 2,
     },
     {
@@ -107,7 +107,7 @@ export const REAL_SONGS: SongSet = {
     { title: "Карпатська ягода", song: AFINY },
     { title: "Розшукується чоловік", song: WHERE_IS_MY_HUSBAND },
     { title: "Гореницька маршрутка", song: B747 },
-    { title: "Про складні стосунки", song: NE_SKLADAIETSIA },
+    { title: "Танцююча карта", song: ENKARAPISTA },
     { title: "Гість з аптечки", song: NIMESYL },
     { title: "Закохатися вдруге", song: LOVE_AGAIN },
     { title: "Бажання зупинити мить", song: POVILNO },
